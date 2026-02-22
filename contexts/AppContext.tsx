@@ -1,5 +1,5 @@
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback, useMemo } from 'react';
 import { CheckCircle, AlertCircle, X, Info } from 'lucide-react';
 import { Language, translations } from '../translations';
 import { getSystemConfig, BrandingConfig, SystemConfig } from '../services/configService';
@@ -115,38 +115,53 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return () => window.removeEventListener('flowchat_config_updated', handleConfigUpdate);
   }, []);
 
-  const refreshBranding = () => {
+  const refreshBranding = useCallback(() => {
       const newConfig = getSystemConfig();
       setConfig(newConfig);
       setBranding(newConfig.branding);
-  };
+  }, []);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setTheme(prev => prev === 'light' ? 'dark' : 'light');
-  };
+  }, []);
 
-  const setLanguage = (lang: Language) => {
+  const setLanguage = useCallback((lang: Language) => {
     setLanguageState(lang);
-  };
+  }, []);
 
-  const t = (key: keyof typeof translations['pt-BR']) => {
+  const t = useCallback((key: keyof typeof translations['pt-BR']) => {
     return translations[language][key] || key;
-  };
+  }, [language]);
 
-  const showToast = (message: string, type: ToastType = 'info') => {
+  const showToast = useCallback((message: string, type: ToastType = 'info') => {
     const id = Math.random().toString(36).substr(2, 9);
     setToasts(prev => [...prev, { id, message, type }]);
     setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
     }, 4000);
-  };
+  }, []);
 
-  const removeToast = (id: string) => {
+  const removeToast = useCallback((id: string) => {
     setToasts(prev => prev.filter(t => t.id !== id));
-  };
+  }, []);
+
+  // ⚡ Optimization: Memoize the context value to prevent unnecessary re-renders of consuming components.
+  // This ensures that updates to internal state (like toasts) do not cause the entire app tree to re-render unless
+  // the context value itself actually changes (e.g., theme, language, config).
+  const value = useMemo(() => ({
+    theme,
+    language,
+    branding,
+    config,
+    toggleTheme,
+    setLanguage,
+    t,
+    showToast,
+    refreshBranding
+  }), [theme, language, branding, config, toggleTheme, setLanguage, t, showToast, refreshBranding]);
 
   return (
-    <AppContext.Provider value={{ theme, language, branding, config, toggleTheme, setLanguage, t, showToast, refreshBranding }}>
+    <AppContext.Provider value={value}>
       {children}
       
       {/* Toast Container */}
